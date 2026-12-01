@@ -54,6 +54,12 @@ com.example.app##viewId=com.example.app:id/bottom_nav##childPath=android.widget.
 The element picker writes `childPath` rules automatically whenever the element has an ancestor
 with a view ID.
 
+A numbered index below a scrolling list (a `RecyclerView`, `ListView` or `GridView`) does not
+name a row. The list only contains the rows currently on screen, so `[4]` means "the fifth row
+on screen" and moves to a different row with every scroll. For a single item in such a list the
+picker uses the item's text instead, or declines; `[*]`, which covers every row of that kind, is
+unaffected.
+
 ### Matching by Shape
 
 Some apps draw their content without view IDs, and label it with translated text, so neither
