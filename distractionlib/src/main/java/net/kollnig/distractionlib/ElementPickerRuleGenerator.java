@@ -20,13 +20,20 @@ public class ElementPickerRuleGenerator {
     public static class NodePath {
         public final String anchorViewId;
         public final String path;
+        /** Whether a numbered segment counts rows of a recycling list. */
+        public final boolean shiftsOnScroll;
 
-        NodePath(String anchorViewId, String path) {
+        NodePath(String anchorViewId, String path, boolean shiftsOnScroll) {
             this.anchorViewId = anchorViewId;
             this.path = path;
+            this.shiftsOnScroll = shiftsOnScroll;
         }
     }
 
+    /**
+     * Builds a rule for this one element, or returns null when the only selectors available
+     * would count rows of a scrolling list (see {@link #positionShiftsOnScroll}).
+     */
     public static String generateRule(AccessibilityNodeInfo node, AccessibilityNodeInfo rootNode,
                                       String packageName, String comment) {
         StringBuilder rule = new StringBuilder(packageName);
@@ -39,7 +46,10 @@ public class ElementPickerRuleGenerator {
             rule.append("##viewId=").append(viewId);
         } else {
             NodePath anchored = generateAnchoredPath(node, rootNode);
-            if (anchored != null && anchored.anchorViewId != null) {
+            if (anchored != null && anchored.shiftsOnScroll) {
+                if (text == null || text.length() == 0) return null;
+                rule.append("##text=").append(sanitizeRuleValue(text.toString()));
+            } else if (anchored != null && anchored.anchorViewId != null) {
                 rule.append("##viewId=").append(anchored.anchorViewId)
                         .append("##childPath=").append(anchored.path);
             } else if (anchored != null) {
@@ -111,7 +121,7 @@ public class ElementPickerRuleGenerator {
         }
 
         NodePath anchored = generateAnchoredPath(node, rootNode);
-        if (anchored != null && anchored.anchorViewId != null) {
+        if (anchored != null && anchored.anchorViewId != null && !anchored.shiftsOnScroll) {
             return new NavigationSelector(
                     "##viewId=" + anchored.anchorViewId + "##childPath=" + anchored.path,
                     "Path under " + anchored.anchorViewId + ": " + truncate(anchored.path, 40));
@@ -189,6 +199,33 @@ public class ElementPickerRuleGenerator {
         return rule.toString();
     }
 
+    /**
+     * Whether the element's path counts rows of a recycling list, so that it would name a
+     * different row after a scroll. Such a list exposes only the rows currently laid out, so
+     * index 4 is "the fifth row on screen", not any particular row.
+     */
+    public static boolean positionShiftsOnScroll(AccessibilityNodeInfo node,
+                                                 AccessibilityNodeInfo rootNode) {
+        if (node == null) return false;
+        String viewId = node.getViewIdResourceName();
+        if (viewId != null && !viewId.isEmpty()) return false;
+        NodePath anchored = generateAnchoredPath(node, rootNode);
+        return anchored != null && anchored.shiftsOnScroll;
+    }
+
+    /**
+     * Recognised by class because the accessibility flags do not separate these from fixed
+     * containers: a list that fits on screen is not scrollable, and tab bars also report
+     * collection info. Lists drawn by Compose are not recognised.
+     */
+    static boolean isRecyclingList(AccessibilityNodeInfo node) {
+        CharSequence className = node.getClassName();
+        if (className == null) return false;
+        String name = className.toString();
+        return name.endsWith("RecyclerView") || name.endsWith("ListView")
+                || name.endsWith("GridView");
+    }
+
     public static String generatePath(AccessibilityNodeInfo target, AccessibilityNodeInfo rootNode) {
         NodePath result = walkUp(target, rootNode, false, false);
         return result != null ? result.path : null;
@@ -211,6 +248,7 @@ public class ElementPickerRuleGenerator {
         // Segments are collected leaf first and reversed at the end.
         List<String> segments = new ArrayList<>();
         String anchorViewId = null;
+        boolean shiftsOnScroll = false;
 
         AccessibilityNodeInfo current = AccessibilityNodeInfo.obtain(target);
         while (current != null) {
@@ -226,9 +264,13 @@ public class ElementPickerRuleGenerator {
             }
 
             CharSequence currentClass = current.getClassName();
-            String index = wildcardLeaf && segments.isEmpty()
+            boolean wildcard = wildcardLeaf && segments.isEmpty();
+            String index = wildcard
                     ? "*"
                     : String.valueOf(indexAmongSameClass(parent, current));
+            if (!wildcard && isRecyclingList(parent)) {
+                shiftsOnScroll = true;
+            }
             segments.add((currentClass != null ? currentClass.toString() : "Unknown")
                     + "[" + index + "]");
             current.recycle();
@@ -251,7 +293,7 @@ public class ElementPickerRuleGenerator {
             path.append(segments.get(i));
         }
 
-        return new NodePath(anchorViewId, path.toString());
+        return new NodePath(anchorViewId, path.toString(), shiftsOnScroll);
     }
 
     private static int indexAmongSameClass(AccessibilityNodeInfo parent,
@@ -373,6 +415,12 @@ public class ElementPickerRuleGenerator {
         }
 
         NodePath anchored = generateAnchoredPath(node, rootNode);
+        if (anchored != null && anchored.shiftsOnScroll) {
+            CharSequence text = node.getText();
+            return text != null && text.length() > 0
+                    ? "Text: " + truncate(text.toString(), 50)
+                    : null;
+        }
         if (anchored != null && anchored.anchorViewId != null) {
             return "Path under " + anchored.anchorViewId + ": " + truncate(anchored.path, 40);
         }

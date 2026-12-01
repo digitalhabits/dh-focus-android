@@ -329,15 +329,102 @@ public class ElementPickerRuleGeneratorTest {
 
     @Test
     public void generateRuleAnchorsPathOnNearestViewIdAncestor() {
-        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
-        list.setViewIdResourceName("com.example:id/list");
-        child(list, "android.view.ViewGroup");
-        AccessibilityNodeInfo target = child(list, "android.view.ViewGroup");
+        AccessibilityNodeInfo bar = child(rootNode, "android.widget.LinearLayout");
+        bar.setViewIdResourceName("com.example:id/bar");
+        child(bar, "android.view.ViewGroup");
+        AccessibilityNodeInfo target = child(bar, "android.view.ViewGroup");
 
         String rule = ElementPickerRuleGenerator.generateRule(target, rootNode, "com.example", null);
 
-        assertEquals("com.example##viewId=com.example:id/list"
+        assertEquals("com.example##viewId=com.example:id/bar"
                 + "##childPath=android.view.ViewGroup[1]", rule);
+    }
+
+    /**
+     * A recycling list only exposes the rows currently laid out, so an index below it names a
+     * slot on screen rather than a row, and moves to a different row on every scroll (#52).
+     */
+    @Test
+    public void generateRuleRefusesPositionInsideScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        child(list, "android.widget.RelativeLayout");
+        AccessibilityNodeInfo row = child(list, "android.widget.RelativeLayout");
+
+        assertNull(ElementPickerRuleGenerator.generateRule(row, rootNode, "com.example", null));
+        assertTrue(ElementPickerRuleGenerator.positionShiftsOnScroll(row, rootNode));
+    }
+
+    @Test
+    public void generateRuleRefusesPositionDeeperInsideScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "android.widget.ListView");
+        list.setViewIdResourceName("com.example:id/list");
+        AccessibilityNodeInfo row = child(list, "android.widget.LinearLayout");
+        AccessibilityNodeInfo icon = child(row, "android.widget.ImageView");
+
+        assertNull(ElementPickerRuleGenerator.generateRule(icon, rootNode, "com.example", null));
+    }
+
+    @Test
+    public void generateRuleRefusesRootPathThroughScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        AccessibilityNodeInfo row = child(list, "android.view.ViewGroup");
+
+        assertNull(ElementPickerRuleGenerator.generateRule(row, rootNode, "com.example", null));
+    }
+
+    @Test
+    public void generateRuleUsesTextInsideScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        AccessibilityNodeInfo row = child(list, "android.widget.RelativeLayout");
+        AccessibilityNodeInfo label = child(row, "android.widget.TextView");
+        label.setText("Hidden updates");
+
+        String rule = ElementPickerRuleGenerator.generateRule(label, rootNode, "com.example", null);
+
+        assertEquals("com.example##text=Hidden updates", rule);
+        assertEquals("Text: Hidden updates",
+                ElementPickerRuleGenerator.getSelectorDescription(label, rootNode));
+    }
+
+    @Test
+    public void generateRuleKeepsViewIdInsideScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        AccessibilityNodeInfo row = child(list, "android.view.ViewGroup");
+        AccessibilityNodeInfo badge = child(row, "android.widget.TextView");
+        badge.setViewIdResourceName("com.example:id/badge");
+
+        assertEquals("com.example##viewId=com.example:id/badge",
+                ElementPickerRuleGenerator.generateRule(badge, rootNode, "com.example", null));
+        assertFalse(ElementPickerRuleGenerator.positionShiftsOnScroll(badge, rootNode));
+    }
+
+    /** Below a view-ID anchor inside a row, the path no longer counts rows and stays put. */
+    @Test
+    public void generateRuleAnchorsInsideRowOfScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        AccessibilityNodeInfo row = child(list, "android.view.ViewGroup");
+        row.setViewIdResourceName("com.example:id/row");
+        AccessibilityNodeInfo icon = child(row, "android.widget.ImageView");
+
+        assertEquals("com.example##viewId=com.example:id/row"
+                        + "##childPath=android.widget.ImageView[0]",
+                ElementPickerRuleGenerator.generateRule(icon, rootNode, "com.example", null));
+    }
+
+    @Test
+    public void generateRuleForAllStillWildcardsRowsOfScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        child(list, "android.view.ViewGroup");
+        AccessibilityNodeInfo row = child(list, "android.view.ViewGroup");
+
+        assertEquals("com.example##viewId=com.example:id/list"
+                        + "##childPath=android.view.ViewGroup[*]",
+                ElementPickerRuleGenerator.generateRuleForAll(row, rootNode, "com.example", null));
     }
 
     @Test
@@ -366,13 +453,13 @@ public class ElementPickerRuleGeneratorTest {
 
     @Test
     public void getSelectorDescriptionReportsAnchor() {
-        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
-        list.setViewIdResourceName("com.example:id/list");
-        AccessibilityNodeInfo target = child(list, "android.view.ViewGroup");
+        AccessibilityNodeInfo bar = child(rootNode, "android.widget.LinearLayout");
+        bar.setViewIdResourceName("com.example:id/bar");
+        AccessibilityNodeInfo target = child(bar, "android.view.ViewGroup");
 
         String desc = ElementPickerRuleGenerator.getSelectorDescription(target, rootNode);
 
-        assertEquals("Path under com.example:id/list: android.view.ViewGroup[0]", desc);
+        assertEquals("Path under com.example:id/bar: android.view.ViewGroup[0]", desc);
     }
 
     @Test
@@ -563,6 +650,18 @@ public class ElementPickerRuleGeneratorTest {
 
         assertEquals("com.example##viewId=com.example:id/tab_bar"
                 + "##childPath=android.widget.Button[0]", rule);
+    }
+
+    /** On a list row a shifted index does not fail silently: it taps a different row. */
+    @Test
+    public void navigationRuleRefusesPositionInsideScrollingList() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        AccessibilityNodeInfo row = child(list, "android.view.ViewGroup");
+
+        assertNull(ElementPickerRuleGenerator.navigationSelector(row, rootNode));
+        assertNull(ElementPickerRuleGenerator.generateNavigationRule(
+                row, rootNode, "com.example", null));
     }
 
     /**
