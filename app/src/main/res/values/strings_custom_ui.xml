@@ -53,7 +53,7 @@
     <string name="picker_navigation_notification_text">Switch to an app, then tap here to choose where it opens.</string>
     <string name="picker_navigation_intro_title">Choose an opening screen</string>
     <string name="picker_navigation_intro_message">You can choose where another app opens. Enable the picker notification, then switch to that app and tap the notification to select a destination.</string>
-    <string name="pause_blocking_for">Automatically turns back on after</string>
+    <string name="pause_blocking_for">Pause, turns back on after</string>
     <string name="pause_default_placeholder">Pause</string>
     <string name="picker_service_unavailable">Enable accessibility access before starting the picker.</string>
     <string name="picker_app_unavailable">This app cannot be opened automatically.</string>
