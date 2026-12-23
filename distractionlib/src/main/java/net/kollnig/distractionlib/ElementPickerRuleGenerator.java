@@ -241,8 +241,12 @@ public class ElementPickerRuleGenerator {
         return walkUp(target, rootNode, true, false);
     }
 
+    /**
+     * @param matchSimilar whether to wildcard the target and any list row above it, so the path
+     *                     covers every element like the target rather than this one
+     */
     private static NodePath walkUp(AccessibilityNodeInfo target, AccessibilityNodeInfo rootNode,
-                                   boolean stopAtViewIdAncestor, boolean wildcardLeaf) {
+                                   boolean stopAtViewIdAncestor, boolean matchSimilar) {
         if (target == null || rootNode == null) return null;
 
         // Segments are collected leaf first and reversed at the end.
@@ -264,11 +268,12 @@ public class ElementPickerRuleGenerator {
             }
 
             CharSequence currentClass = current.getClassName();
-            boolean wildcard = wildcardLeaf && segments.isEmpty();
+            boolean isListRow = isRecyclingList(parent);
+            boolean wildcard = matchSimilar && (segments.isEmpty() || isListRow);
             String index = wildcard
                     ? "*"
                     : String.valueOf(indexAmongSameClass(parent, current));
-            if (!wildcard && isRecyclingList(parent)) {
+            if (!wildcard && isListRow) {
                 shiftsOnScroll = true;
             }
             segments.add((currentClass != null ? currentClass.toString() : "Unknown")
@@ -367,7 +372,68 @@ public class ElementPickerRuleGenerator {
         return "element";
     }
 
-    /** Counts visible siblings selected by the wildcard leaf used by generateRuleForAll. */
+    /**
+     * Counts the visible elements that the rule from {@link #generateRuleForAll} covers on this
+     * screen, which can reach beyond the element's siblings into other rows of a list.
+     */
+    public static int countMatchesForAll(AccessibilityNodeInfo node,
+                                         AccessibilityNodeInfo rootNode) {
+        NodePath path = walkUp(node, rootNode, true, true);
+        if (path == null) return countGeneralizedSiblingMatches(node);
+
+        String[] segments = path.path.split(">");
+        return path.anchorViewId == null
+                ? countPathMatches(rootNode, segments, 0)
+                : countAnchoredMatches(rootNode, path.anchorViewId, segments);
+    }
+
+    private static int countAnchoredMatches(AccessibilityNodeInfo node, String anchorViewId,
+                                            String[] segments) {
+        int count = anchorViewId.equals(node.getViewIdResourceName()) && node.isVisibleToUser()
+                ? countPathMatches(node, segments, 0) : 0;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            try {
+                count += countAnchoredMatches(child, anchorViewId, segments);
+            } finally {
+                child.recycle();
+            }
+        }
+        return count;
+    }
+
+    /** Follows a generated path the way the service does, counting the visible elements at its end. */
+    private static int countPathMatches(AccessibilityNodeInfo parent, String[] segments,
+                                        int depth) {
+        String segment = segments[depth];
+        int bracket = segment.lastIndexOf('[');
+        String className = segment.substring(0, bracket);
+        String index = segment.substring(bracket + 1, segment.length() - 1);
+        int wanted = "*".equals(index) ? -1 : Integer.parseInt(index);
+
+        int count = 0;
+        int position = 0;
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            AccessibilityNodeInfo child = parent.getChild(i);
+            if (child == null) continue;
+            try {
+                CharSequence childClass = child.getClassName();
+                if (childClass == null || !className.contentEquals(childClass)) continue;
+                if (wanted >= 0 && position++ != wanted) continue;
+                if (depth < segments.length - 1) {
+                    count += countPathMatches(child, segments, depth + 1);
+                } else if (child.isVisibleToUser()) {
+                    count++;
+                }
+            } finally {
+                child.recycle();
+            }
+        }
+        return count;
+    }
+
+    /** Counts visible siblings of the same class, for an element no path can be built for. */
     public static int countGeneralizedSiblingMatches(AccessibilityNodeInfo node) {
         if (node == null) return 0;
         AccessibilityNodeInfo parent = node.getParent();
