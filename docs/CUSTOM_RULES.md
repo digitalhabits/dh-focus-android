@@ -57,8 +57,8 @@ with a view ID.
 A numbered index below a scrolling list (a `RecyclerView`, `ListView` or `GridView`) does not
 name a row. The list only contains the rows currently on screen, so `[4]` means "the fifth row
 on screen" and moves to a different row with every scroll. For a single item in such a list the
-picker uses the item's text instead, or declines; `[*]`, which covers every row of that kind, is
-unaffected.
+picker uses the item's text instead, or declines. "Hide all" writes `[*]` for the row, which
+covers the matching element in every row of that kind and is unaffected by scrolling.
 
 ### Matching by Shape
 

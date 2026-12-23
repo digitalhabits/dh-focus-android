@@ -427,6 +427,78 @@ public class ElementPickerRuleGeneratorTest {
                 ElementPickerRuleGenerator.generateRuleForAll(row, rootNode, "com.example", null));
     }
 
+    /** Three rows with two labels each; the picked label is in the last row. */
+    private AccessibilityNodeInfo labelInListRow(AccessibilityNodeInfo list) {
+        AccessibilityNodeInfo label = null;
+        for (int i = 0; i < 3; i++) {
+            AccessibilityNodeInfo row = child(list, "android.widget.RelativeLayout");
+            child(row, "android.widget.ImageView").setVisibleToUser(true);
+            child(row, "android.widget.TextView").setVisibleToUser(true);
+            label = child(row, "android.widget.TextView");
+            label.setVisibleToUser(true);
+        }
+        return label;
+    }
+
+    /** A numbered row would make the rule follow a slot on screen instead (#55). */
+    @Test
+    public void generateRuleForAllWildcardsTheRowAboveAnElementInsideIt() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        list.setViewIdResourceName("com.example:id/list");
+        list.setVisibleToUser(true);
+        AccessibilityNodeInfo label = labelInListRow(list);
+
+        assertEquals("com.example##viewId=com.example:id/list"
+                        + "##childPath=android.widget.RelativeLayout[*]>android.widget.TextView[*]",
+                ElementPickerRuleGenerator.generateRuleForAll(label, rootNode, "com.example", null));
+        assertEquals(6, ElementPickerRuleGenerator.countMatchesForAll(label, rootNode));
+    }
+
+    @Test
+    public void generateRuleForAllWildcardsTheRowOfAListWithoutViewId() {
+        AccessibilityNodeInfo frame = child(rootNode, "android.widget.FrameLayout");
+        AccessibilityNodeInfo label = labelInListRow(child(frame, "android.widget.ListView"));
+
+        assertEquals("com.example##path=android.widget.FrameLayout[0]>android.widget.ListView[0]"
+                        + ">android.widget.RelativeLayout[*]>android.widget.TextView[*]",
+                ElementPickerRuleGenerator.generateRuleForAll(label, rootNode, "com.example", null));
+        assertEquals(6, ElementPickerRuleGenerator.countMatchesForAll(label, rootNode));
+    }
+
+    @Test
+    public void countForAllReachesEveryRowSharingTheAnchorId() {
+        AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
+        AccessibilityNodeInfo icon = null;
+        for (int i = 0; i < 3; i++) {
+            AccessibilityNodeInfo row = child(list, "android.view.ViewGroup");
+            row.setViewIdResourceName("com.example:id/row");
+            row.setVisibleToUser(i > 0);
+            icon = child(row, "android.widget.ImageView");
+            icon.setVisibleToUser(true);
+        }
+
+        // The service skips anchors that are not visible, so the first row does not count.
+        assertEquals(2, ElementPickerRuleGenerator.countMatchesForAll(icon, rootNode));
+    }
+
+    @Test
+    public void forAllOutsideAListKeepsNumberedAncestors() {
+        AccessibilityNodeInfo bar = child(rootNode, "android.widget.LinearLayout");
+        bar.setViewIdResourceName("com.example:id/bar");
+        bar.setVisibleToUser(true);
+        AccessibilityNodeInfo button = null;
+        for (int i = 0; i < 2; i++) {
+            AccessibilityNodeInfo group = child(bar, "android.view.ViewGroup");
+            button = child(group, "android.widget.Button");
+            button.setVisibleToUser(true);
+        }
+
+        assertEquals("com.example##viewId=com.example:id/bar"
+                        + "##childPath=android.view.ViewGroup[1]>android.widget.Button[*]",
+                ElementPickerRuleGenerator.generateRuleForAll(button, rootNode, "com.example", null));
+        assertEquals(1, ElementPickerRuleGenerator.countMatchesForAll(button, rootNode));
+    }
+
     @Test
     public void generateRuleFallsBackToRootRelativePathWithoutViewIdAncestor() {
         AccessibilityNodeInfo container = child(rootNode, "android.widget.FrameLayout");
