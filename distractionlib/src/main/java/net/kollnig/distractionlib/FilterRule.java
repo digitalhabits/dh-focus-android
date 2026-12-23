@@ -139,9 +139,11 @@ public class FilterRule {
      * Marks which screen a rule belongs to, using structure rather than any visible label, so
      * the same rule works whatever language the app is displayed in.
      *
-     * <p>Both conditions are stated positively: a rule applies only once its markers are found.
-     * If an app update removes or renames a marker, the rule therefore stops matching and the
-     * content stays visible, rather than spreading to screens it was never meant to cover.
+     * <p>The required and selected markers are stated positively: a rule applies only once they
+     * are found. If an app update removes or renames one, the rule therefore stops matching and
+     * the content stays visible, rather than spreading to screens it was never meant to cover.
+     * {@link #excludedViewId} fails the other way, so it is for screens that offer no positive
+     * marker.
      */
     public static class ScreenCondition {
         /** View ID that must be present and visible somewhere on the screen. */
@@ -150,19 +152,26 @@ public class FilterRule {
         public final String selectedViewId;
         /** Path below the anchor to the node that must be selected, or null for the anchor itself. */
         public final String selectedChildPath;
+        /** View ID whose visible presence keeps the rule off the screen. */
+        public final String excludedViewId;
 
         public ScreenCondition(String requiredViewId, String selectedViewId,
-                               String selectedChildPath) {
+                               String selectedChildPath, String excludedViewId) {
             this.requiredViewId = requiredViewId;
             this.selectedViewId = selectedViewId;
             this.selectedChildPath = selectedChildPath;
+            this.excludedViewId = excludedViewId;
         }
 
-        /** Canonical text for {@link FilterRule#identity()}. */
+        /**
+         * Canonical text for {@link FilterRule#identity()}. The exclusion is appended only when
+         * set, so that rules without one keep the identity their saved state is filed under.
+         */
         String identity() {
             return (requiredViewId == null ? "" : requiredViewId) + '\n'
                     + (selectedViewId == null ? "" : selectedViewId) + '\n'
-                    + (selectedChildPath == null ? "" : selectedChildPath);
+                    + (selectedChildPath == null ? "" : selectedChildPath)
+                    + (excludedViewId == null ? "" : '\n' + excludedViewId);
         }
     }
 

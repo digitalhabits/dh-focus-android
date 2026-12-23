@@ -8,7 +8,7 @@
 It reports which screen markers held, which elements the rule selected, and which of those
 the thumbnail check kept. Run it over dumps of several screens of the same app to check
 that a rule covers the one it was written for and leaves the others alone, which is the
-mistake `requiresViewId` and `requiresSelected` exist to prevent.
+mistake `requiresViewId`, `requiresSelected` and `excludesViewId` exist to prevent.
 
 Get the density with `adb shell wm density`, divided by 160. It only matters for
 `hasThumbnail`, whose width is in dp while a dump is in pixels.
@@ -95,6 +95,11 @@ def parse_rule(line):
         elif key == 'requiresViewId':
             if value:
                 rule['requiredViewId'] = value
+            else:
+                rule['malformedScreenMarker'] = True
+        elif key == 'excludesViewId':
+            if value:
+                rule['excludedViewId'] = value
             else:
                 rule['malformedScreenMarker'] = True
         else:
@@ -191,6 +196,13 @@ def matches_screen(rule, root, report):
         if not present:
             return False
 
+    excluded = rule.get('excludedViewId')
+    if excluded:
+        present = any(visible(n) for n in by_view_id(root, excluded))
+        report('  excludesViewId %s -> %s' % (excluded, 'PRESENT' if present else 'absent'))
+        if present:
+            return False
+
     anchor_id = rule.get('selectedViewId')
     if not anchor_id:
         return True
@@ -248,7 +260,7 @@ def check(dump_path, rule, density, window_index):
     if rule['malformedScreenMarker']:
         # Mirrors FilterRuleParser: a screen marker that cannot be read is a broken guardrail,
         # so the app drops the whole rule at load time rather than applying it without it.
-        print('  DROPPED: malformed requiresViewId/requiresSelected value, rule never loads')
+        print('  DROPPED: malformed screen marker value, rule never loads')
         return 0
     if not matches_screen(rule, root, print):
         print('  NOT APPLIED: screen markers did not hold')

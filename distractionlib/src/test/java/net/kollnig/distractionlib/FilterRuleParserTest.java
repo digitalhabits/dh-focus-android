@@ -258,6 +258,36 @@ public class FilterRuleParserTest {
     }
 
     @Test
+    public void parseExcludedViewIdMarker() {
+        String[] raw = {"com.example.app##viewId=test##excludesViewId=com.example.app:id/list"};
+        List<FilterRule> rules = parser.parseRules(raw);
+
+        FilterRule.ScreenCondition condition = rules.get(0).screenCondition;
+        assertNotNull(condition);
+        assertEquals("com.example.app:id/list", condition.excludedViewId);
+        assertNull(condition.requiredViewId);
+        assertNull(condition.selectedViewId);
+    }
+
+    @Test
+    public void parseExcludesViewIdWithEmptyValueDropsRule() {
+        String[] raw = {"com.example.app##viewId=test##excludesViewId="};
+
+        assertTrue(parser.parseRules(raw).isEmpty());
+    }
+
+    @Test
+    public void excludedViewIdChangesIdentityOnlyOfRulesThatUseIt() {
+        String base = "com.example.app##viewId=test##requiresViewId=com.example.app:id/logo";
+        List<FilterRule> rules = parser.parseRules(new String[]{
+                base, base + "##excludesViewId=com.example.app:id/list"});
+
+        assertEquals("com.example.app\ntest\n\n\n\n\n\n0\ncom.example.app:id/logo\n\n\ntrue",
+                rules.get(0).identity());
+        assertNotEquals(rules.get(0).identity(), rules.get(1).identity());
+    }
+
+    @Test
     public void parseColorWithHash() {
         String[] raw = {"com.example.app##viewId=test##color=#FF0000"};
         List<FilterRule> rules = parser.parseRules(raw);

@@ -81,6 +81,7 @@ public class FilterRuleParser {
             String requiredViewId = null;
             String selectedViewId = null;
             String selectedChildPath = null;
+            String excludedViewId = null;
             String category = null;
             int color = Color.WHITE;
             boolean blockTouches = true;
@@ -143,6 +144,14 @@ public class FilterRuleParser {
                             requiredViewId = value;
                         }
                         break;
+                    case "excludesViewId":
+                        if (value.isEmpty()) {
+                            Log.e(TAG, "Invalid excludesViewId value: " + value);
+                            malformedScreenMarker = true;
+                        } else {
+                            excludedViewId = value;
+                        }
+                        break;
                     case "requiresSelected": {
                         int split = value.indexOf('>');
                         if (split < 0) {
@@ -203,10 +212,10 @@ public class FilterRuleParser {
             }
 
             FilterRule.ScreenCondition screenCondition =
-                    requiredViewId == null && selectedViewId == null
+                    requiredViewId == null && selectedViewId == null && excludedViewId == null
                             ? null
                             : new FilterRule.ScreenCondition(requiredViewId, selectedViewId,
-                                    selectedChildPath);
+                                    selectedChildPath, excludedViewId);
 
             rules.add(new FilterRule(packageName, targetViewId, descriptions, descriptionMatch,
                     targetClassName, targetText, targetPath, targetChildPath, minThumbnailWidthDp,
