@@ -179,6 +179,84 @@ public abstract class BaseDistractionControlService extends AccessibilityService
 
     protected abstract void onServiceTeardown();
 
+    protected boolean isOpeningPromptVisible() {
+        return false;
+    }
+
+    protected Set<String> visitPackages() {
+        return java.util.Collections.emptySet();
+    }
+
+    protected String currentVisit() {
+        return null;
+    }
+
+    protected void onVisitChanged(String pkg, boolean adopting) {
+    }
+
+    protected final String activePackage() {
+        AccessibilityNodeInfo root = null;
+        try {
+            root = getRootInActiveWindow();
+            if (root == null || root.getPackageName() == null) return null;
+            return root.getPackageName().toString();
+        } catch (RuntimeException unavailable) {
+            return null;
+        } finally {
+            if (root != null) root.recycle();
+        }
+    }
+
+    protected final void refreshCurrentVisit(String active) {
+        changeVisit(active != null && visitPackages().contains(active) && shouldProcessRules()
+                && !isLauncherPackage(active) && !active.equals(getPackageName()) ? active : null);
+    }
+
+    private boolean visitCheckPending;
+    private boolean retryingVisit;
+
+    private void scheduleVisitCheck(long delay) {
+        if (visitCheckPending) return;
+        visitCheckPending = true;
+        ui.postDelayed(checkVisit, delay);
+    }
+
+    private final Runnable checkVisit = this::checkActiveVisit;
+
+    private void checkActiveVisit() {
+        String pkg = activePackage();
+        if (pkg == null && currentVisit() == null && !retryingVisit) {
+            retryingVisit = true;
+            ui.postDelayed(checkVisit, CLEAR_OVERLAYS_DELAY_MS);
+            return;
+        }
+        refreshCurrentVisit(pkg);
+    }
+
+    private void changeVisit(String pkg) {
+        ui.removeCallbacks(checkVisit);
+        visitCheckPending = false;
+        retryingVisit = false;
+        if (java.util.Objects.equals(pkg, currentVisit())) return;
+        boolean before = observesAllPackages();
+        onVisitChanged(pkg, false);
+        if (before != observesAllPackages()) configureAccessibilityService(sentinelPackagesActive);
+    }
+
+    private void trackVisit(int type, String pkg, boolean launcher) {
+        if (visitPackages().isEmpty()) return;
+        boolean window = type == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+                || type == AccessibilityEvent.TYPE_WINDOWS_CHANGED;
+        if (launcher && window) {
+            changeVisit(null);
+        } else if (currentVisit() != null && !pkg.equals(currentVisit())) {
+            // Keep the first deadline even during a stream of unrelated events.
+            scheduleVisitCheck(CLEAR_OVERLAYS_DELAY_MS);
+        } else if (window && currentVisit() == null && visitPackages().contains(pkg)) {
+            scheduleVisitCheck(0);
+        }
+    }
+
     /**
      * Returns the notification timeout in milliseconds for the accessibility service.
      * Higher values reduce event frequency and save battery. Default is 100ms.
@@ -218,6 +296,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
             rules.addAll(loadedRules);
         }
         autoNavigator.setRules(loadNavigationRules());
+        if (currentVisit() != null && !visitPackages().contains(currentVisit())) changeVisit(null);
         for (String pkg : autoNavigator.packagesWithSurplusRules()) {
             // Storage is meant to keep this to one. If it ever does not, the extras are inert
             // while still appearing enabled, which is the exact silent wrongness the limit was
@@ -293,6 +372,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
                     // new visit and should navigate again, so the tracked package is dropped
                     // rather than merely disarmed.
                     autoNavigator.reset();
+                    changeVisit(null);
                     cancelPauseNotification();
                     forceClearAllOverlays();
                     // Stop delivery at the source rather than receiving events
@@ -345,6 +425,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
         }
 
         boolean isLauncher = isLauncherPackage(packageName);
+        trackVisit(eventType, packageName, isLauncher);
         boolean isNonTarget = packageName.equals(getPackageName())
                 || packageName.equals(SYSTEM_UI_PACKAGE)
                 || isLauncher
@@ -406,6 +487,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
             if (root != null && root.getPackageName() != null) {
                 boolean observedAllBefore = observesAllPackages();
                 autoNavigator.adoptForegroundPackage(root.getPackageName().toString());
+                onVisitChanged(root.getPackageName().toString(), true);
                 if (observedAllBefore != observesAllPackages()) {
                     configureAccessibilityService(sentinelPackagesActive);
                 }
@@ -749,6 +831,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
     }
 
     private boolean hasMatchingRule(CharSequence packageName) {
+        if (isOpeningPromptVisible()) return false;
         for (FilterRule rule : rules) {
             if (rule.enabled && rule.matchesPackage(packageName)) {
                 return true;
@@ -797,6 +880,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
             info.notificationTimeout = getNotificationTimeout();
 
             Set<String> packages = new HashSet<>();
+            packages.addAll(visitPackages());
             boolean needsAllViews = false;
             for (FilterRule rule : rules) {
                 if (rule.enabled) {
@@ -864,7 +948,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
     }
 
     private boolean observesAllPackages() {
-        return sentinelPackagesActive || autoNavigator.isForegroundNavigationTarget();
+        return sentinelPackagesActive || currentVisit() != null || autoNavigator.isForegroundNavigationTarget();
     }
 
     private String getLauncherPackage() {
@@ -1405,6 +1489,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
 
     @Override
     public void onInterrupt() {
+        changeVisit(null);
         cancelClearCheck();
         cancelPauseNotification();
         forceClearAllOverlays();
@@ -1412,6 +1497,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
 
     @Override
     public void onDestroy() {
+        changeVisit(null);
         super.onDestroy();
         try {
             cancelProcessEvent();

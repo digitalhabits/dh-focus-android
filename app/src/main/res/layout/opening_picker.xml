@@ -1,0 +1,28 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/opening_hint" />
+    <androidx.appcompat.widget.SearchView
+        xmlns:app="http://schemas.android.com/apk/res-auto"
+        android:id="@+id/opening_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:iconifiedByDefault="false"
+        app:queryHint="@string/opening_search" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/opening_apps"
+        android:layout_width="match_parent"
+        android:layout_height="320dp"
+        android:layout_weight="1" />
+    <TextView
+        android:id="@+id/opening_stats"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center" />
+</LinearLayout>

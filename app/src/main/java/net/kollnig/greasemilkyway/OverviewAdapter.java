@@ -102,7 +102,7 @@ final class OverviewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
         if (type == STATUS) {
-            return new StatusHolder(inflater.inflate(R.layout.item_status_card, parent, false));
+            return new StatusHolder(inflater.inflate(R.layout.overview_header, parent, false));
         }
         if (type == APP || type == NOT_INSTALLED) {
             return new AppHolder(inflater.inflate(R.layout.item_app_group, parent, false));
@@ -129,6 +129,18 @@ final class OverviewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
     }
 
     private void bindStatus(StatusHolder holder, StatusItem status) {
+        AppHolder row = holder.opening;
+        row.name.setText(R.string.opening_pause);
+        row.icon.setImageResource(R.drawable.ic_logo_header);
+        row.switchView.setVisibility(View.GONE);
+        int count = new OpeningPause(context).selected().size();
+        row.subtitle.setText(count == 0 ? context.getString(R.string.choose_pause_apps)
+                : context.getResources().getQuantityString(R.plurals.opening_selected, count, count));
+        row.itemView.setOnClickListener(v -> new OpeningAppPicker((MainActivity) context, () -> {
+            notifyService();
+            notifyItemChanged(0);
+        }).show());
+
         holder.title.setText(status.serviceEnabled
                 ? R.string.focus_status_on : R.string.focus_status_off);
         holder.details.setText(status.serviceEnabled
@@ -146,7 +158,8 @@ final class OverviewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
                         });
             }
         });
-        holder.itemView.setOnClickListener(status.serviceEnabled ? null : view -> enableService.run());
+        holder.itemView.findViewById(R.id.status_row)
+                .setOnClickListener(status.serviceEnabled ? null : view -> enableService.run());
     }
 
     private void bindMissingHeader(AppHolder holder, MissingItem missing) {
@@ -333,12 +346,14 @@ final class OverviewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder
         final TextView title;
         final TextView details;
         final MaterialButton action;
+        final AppHolder opening;
 
         StatusHolder(View view) {
             super(view);
             title = view.findViewById(R.id.status_title);
             details = view.findViewById(R.id.status_details);
             action = view.findViewById(R.id.status_action);
+            opening = new AppHolder(view.findViewById(R.id.opening_row));
         }
     }
 

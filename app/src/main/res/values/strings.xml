@@ -159,4 +159,18 @@
 
     <!-- Section heading for rules that open a screen rather than hide one -->
     <string name="auto_navigation_title">Open on launch</string>
+    <string name="opening_pause">Pause before opening</string>
+    <string name="choose_pause_apps">Choose apps</string>
+    <plurals name="opening_selected">
+        <item quantity="one">%d app selected</item>
+        <item quantity="other">%d apps selected</item>
+    </plurals>
+    <string name="opening_search">Search apps</string>
+    <string name="opening_hint">Take five seconds before opening an app. You can reopen it freely for ten minutes afterwards.</string>
+    <string name="opening_stats">Pauses: %1$d · Not now: %2$d · Continued: %3$d</string>
+    <string name="opening_disable">Stop pausing before opening %1$s</string>
+    <string name="opening_question">Open %1$s?</string>
+    <string name="opening_decline">Not now</string>
+    <string name="opening_continue">Take a breath to open %1$s</string>
+    <string name="opening_countdown">Opening in %1$d…</string>
 </resources>

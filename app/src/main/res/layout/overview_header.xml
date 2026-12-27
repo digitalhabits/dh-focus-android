@@ -1,0 +1,7 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <include android:id="@+id/status_row" layout="@layout/item_status_card" />
+    <include android:id="@+id/opening_row" layout="@layout/item_app_group" />
+</LinearLayout>

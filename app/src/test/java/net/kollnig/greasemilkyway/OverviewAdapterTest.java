@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -18,6 +19,7 @@ import net.kollnig.distractionlib.FilterRuleParser;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
@@ -27,6 +29,22 @@ import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 public class OverviewAdapterTest {
+    @Test
+    public void openingPauseSelectionAppearsEvenWithoutRules() {
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+        OverviewAdapter adapter = new OverviewAdapter(activity, new ServiceConfig(activity), () -> { });
+        adapter.setRules(new ArrayList<>(), true);
+        RecyclerView parent = new RecyclerView(activity);
+        parent.setLayoutManager(new LinearLayoutManager(activity));
+        RecyclerView.ViewHolder holder = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0));
+        adapter.onBindViewHolder(holder, 0);
+        TextView label = holder.itemView.findViewById(R.id.package_name);
+        assertEquals(activity.getString(R.string.choose_pause_apps), label.getText().toString());
+        new OpeningPause(activity).select("any.app", true);
+        adapter.onBindViewHolder(holder, 0);
+        assertEquals("1 app selected", label.getText().toString());
+    }
+
     @Test
     public void recycledAppHolderResetsMissingAndServiceOffPresentation() {
         Context context = RuntimeEnvironment.getApplication();

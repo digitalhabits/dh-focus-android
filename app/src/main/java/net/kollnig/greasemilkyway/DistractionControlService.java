@@ -6,7 +6,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.graphics.PixelFormat;
 import android.util.Log;
+import android.view.ContextThemeWrapper;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.ContextCompat;
@@ -16,8 +22,10 @@ import net.kollnig.distractionlib.ElementPickerOverlay;
 import net.kollnig.distractionlib.FilterRule;
 import net.kollnig.distractionlib.FilterRuleParser;
 
-import java.util.List;
+import java.util.Collections;
 import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 
 public class DistractionControlService extends BaseDistractionControlService {
     private static final String TAG = "DistractionControlService";
@@ -30,6 +38,106 @@ public class DistractionControlService extends BaseDistractionControlService {
     private ElementPickerOverlay pickerOverlay;
     private BroadcastReceiver pickerReceiver;
     private final Runnable updateRulesRunnable = this::updateRules;
+
+    private OpeningPause pause;
+    private View openingPrompt;
+    private final Runnable checkPrompt = this::tick;
+
+    @Override protected Set<String> visitPackages() {
+        return pause == null ? Collections.emptySet() : pause.selected();
+    }
+
+    @Override protected String currentVisit() {
+        return pause == null ? null : pause.visit();
+    }
+
+    @Override protected void onVisitChanged(String pkg, boolean adopting) {
+        hidePrompt();
+        if (pkg == null) {
+            pause.leave();
+        } else if (adopting) {
+            pause.adopt(pkg);
+        } else if (pause.enter(pkg, System.currentTimeMillis())) {
+            showPrompt(pkg);
+        }
+    }
+
+    @Override protected boolean isOpeningPromptVisible() {
+        return openingPrompt != null;
+    }
+
+    private void showPrompt(String pkg) {
+        forceClearCurrentOverlays();
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.OPAQUE);
+        try {
+            Context themed = new ContextThemeWrapper(this, R.style.Theme_GreaseMilkyway);
+            View prompt = LayoutInflater.from(themed).inflate(R.layout.opening_prompt, null);
+            String name = AppCatalog.getDisplayName(this, pkg);
+            TextView question = prompt.findViewById(R.id.opening_question);
+            question.setText(getString(R.string.opening_question, name));
+            TextView proceed = prompt.findViewById(R.id.opening_continue);
+            proceed.setText(getString(R.string.opening_continue, name));
+            proceed.setOnClickListener(v -> {
+                proceed.setEnabled(false);
+                getUiHandler().removeCallbacks(checkPrompt);
+                pause.start(System.currentTimeMillis());
+                tick();
+            });
+            prompt.findViewById(R.id.opening_decline).setOnClickListener(v -> {
+                boolean stillHere = pkg.equals(activePackage());
+                hidePrompt();
+                if (stillHere) {
+                    pause.decline();
+                    performGlobalAction(GLOBAL_ACTION_HOME);
+                }
+            });
+            getOverlayWindowManager().addView(prompt, params);
+            openingPrompt = prompt;
+            pause.shown();
+            // A missed departure event must not strand the prompt over another app.
+            getUiHandler().postDelayed(checkPrompt, 1000);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Cannot show opening pause", e);
+            hidePrompt();
+        }
+    }
+
+    private void tick() {
+        if (openingPrompt == null) return;
+        String active = activePackage();
+        if (!currentVisit().equals(active)) {
+            refreshCurrentVisit(active);
+            return;
+        }
+        long now = System.currentTimeMillis();
+        TextView proceed = openingPrompt.findViewById(R.id.opening_continue);
+        if (proceed.isEnabled()) {
+            getUiHandler().postDelayed(checkPrompt, 1000);
+            return;
+        }
+        if (pause.complete(now)) {
+            hidePrompt();
+            reevaluateBlockingState();
+            return;
+        }
+        long remaining = pause.remaining(now);
+        proceed.setText(getString(R.string.opening_countdown, (remaining + 999) / 1000));
+        getUiHandler().postDelayed(checkPrompt, Math.min(remaining, 1000));
+    }
+
+    private void hidePrompt() {
+        getUiHandler().removeCallbacks(checkPrompt);
+        if (openingPrompt == null) return;
+        try {
+            getOverlayWindowManager().removeViewImmediate(openingPrompt);
+        } catch (IllegalArgumentException alreadyRemoved) {
+            Log.w(TAG, "Opening pause already detached");
+        }
+        openingPrompt = null;
+    }
 
     public static DistractionControlService getInstance() {
         return instance;
@@ -76,6 +184,7 @@ public class DistractionControlService extends BaseDistractionControlService {
     @Override
     protected void onServiceReady() {
         instance = this;
+        pause = new OpeningPause(this);
         config = new ServiceConfig(this);
 
         pickerNotification = new ElementPickerNotification(this);
@@ -198,6 +307,7 @@ public class DistractionControlService extends BaseDistractionControlService {
         }
 
         Log.i(TAG, "Starting picker mode");
+        hidePrompt();
         clearCurrentOverlays();
         if (pickerOverlay.isActive()) {
             pickerOverlay.hide();
