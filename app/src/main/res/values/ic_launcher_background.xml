@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#DC3D3D</color>
+    <color name="ic_launcher_background">#E6EEF2</color>
+    <color name="focus_sail">#2B5A78</color>
+    <color name="focus_hull">#D9776B</color>
 </resources>
