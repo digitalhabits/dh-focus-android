@@ -166,7 +166,8 @@
         <item quantity="other">%d apps selected</item>
     </plurals>
     <string name="opening_search">Search apps</string>
-    <string name="opening_hint">Take five seconds before opening an app. You can reopen it freely for ten minutes afterwards.</string>
+    <string name="opening_done">Done</string>
+    <string name="opening_hint">Pause for 5 seconds before opening an app. Reopen it freely for 10 minutes.</string>
     <string name="opening_stats">Pauses: %1$d · Not now: %2$d · Continued: %3$d</string>
     <string name="opening_disable">Stop pausing before opening %1$s</string>
     <string name="opening_question">Open %1$s?</string>

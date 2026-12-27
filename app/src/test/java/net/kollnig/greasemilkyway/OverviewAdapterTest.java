@@ -1,6 +1,7 @@
 package net.kollnig.greasemilkyway;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import android.content.Context;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
@@ -29,6 +31,27 @@ import java.util.List;
 
 @RunWith(RobolectricTestRunner.class)
 public class OverviewAdapterTest {
+    @Test
+    public void openingHeaderAllowsShadowsAndPickerUsesCompactRows() {
+        MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();
+        RecyclerView parent = new RecyclerView(activity);
+        parent.setLayoutManager(new LinearLayoutManager(activity));
+        OverviewAdapter adapter = new OverviewAdapter(activity, new ServiceConfig(activity), () -> { });
+        adapter.setRules(new ArrayList<>(), true);
+        View header = adapter.onCreateViewHolder(parent, adapter.getItemViewType(0)).itemView;
+        assertFalse(((ViewGroup) header).getClipChildren());
+        RecyclerView list = activity.findViewById(R.id.rules_list);
+        assertFalse(list.getClipChildren());
+
+        OpeningAppPicker picker = new OpeningAppPicker(activity, () -> { });
+        View row = picker.onCreateViewHolder(parent, 0).itemView;
+        float density = activity.getResources().getDisplayMetrics().density;
+        row.measure(View.MeasureSpec.makeMeasureSpec((int) (290 * density), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        assertTrue(row.getMeasuredHeight() >= 48 * density);
+        assertTrue(row.getMeasuredHeight() <= 64 * density);
+    }
+
     @Test
     public void openingPauseSelectionAppearsEvenWithoutRules() {
         MainActivity activity = Robolectric.buildActivity(MainActivity.class).setup().get();

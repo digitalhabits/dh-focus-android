@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -13,6 +14,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -21,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-final class OpeningAppPicker extends RecyclerView.Adapter<OverviewAdapter.AppHolder> {
+final class OpeningAppPicker extends RecyclerView.Adapter<OpeningAppPicker.AppHolder> {
     private final MainActivity activity;
     private final OpeningPause pause;
     private final Runnable changed;
@@ -51,7 +53,7 @@ final class OpeningAppPicker extends RecyclerView.Adapter<OverviewAdapter.AppHol
             }
         });
         new MaterialAlertDialogBuilder(activity).setTitle(R.string.opening_pause)
-                .setView(content).setPositiveButton(android.R.string.ok, null).show();
+                .setView(content).setPositiveButton(R.string.opening_done, null).show();
         search.clearFocus();
         new Thread(() -> {
             Map<String, String> installed = loadApps();
@@ -94,19 +96,16 @@ final class OpeningAppPicker extends RecyclerView.Adapter<OverviewAdapter.AppHol
     @Override public int getItemCount() { return visible.size(); }
 
     @NonNull @Override
-    public OverviewAdapter.AppHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
-        View row = activity.getLayoutInflater().inflate(R.layout.item_app_group, parent, false);
-        return new OverviewAdapter.AppHolder(row);
+    public AppHolder onCreateViewHolder(@NonNull ViewGroup parent, int type) {
+        View row = activity.getLayoutInflater().inflate(R.layout.item_opening_app, parent, false);
+        return new AppHolder(row);
     }
 
-    @Override public void onBindViewHolder(@NonNull OverviewAdapter.AppHolder row, int position) {
+    @Override public void onBindViewHolder(@NonNull AppHolder row, int position) {
         String pkg = visible.get(position);
         String label = labels.get(pkg);
-        row.name.setText(label);
-        row.subtitle.setVisibility(View.GONE);
-        row.chevron.setVisibility(View.GONE);
+        row.switchView.setText(label);
         row.icon.setImageDrawable(AppCatalog.getIcon(activity, pkg));
-        row.switchView.setContentDescription(label);
         row.switchView.setChecked(pause.selected().contains(pkg));
         row.itemView.setOnClickListener(v -> row.switchView.performClick());
         row.switchView.setOnClickListener(v -> {
@@ -123,5 +122,16 @@ final class OpeningAppPicker extends RecyclerView.Adapter<OverviewAdapter.AppHol
                 activity.runWithFrictionGate(activity.getString(R.string.opening_disable, label), save);
             }
         });
+    }
+
+    static final class AppHolder extends RecyclerView.ViewHolder {
+        final ImageView icon;
+        final MaterialSwitch switchView;
+
+        AppHolder(View view) {
+            super(view);
+            icon = view.findViewById(R.id.app_icon);
+            switchView = view.findViewById(R.id.package_switch);
+        }
     }
 }
