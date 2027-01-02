@@ -670,11 +670,15 @@ public class ElementPickerOverlay {
         }
 
         AccessibilityNodeInfo node = nodesAtPoint.get(currentNodeIndex);
-        String selectorDesc =
-                ElementPickerRuleGenerator.getSelectorDescription(node, currentRootNode);
         String generatedRule =
                 ElementPickerRuleGenerator.generateRule(node, currentRootNode, currentPackageName,
                         null);
+        if (generatedRule == null) {
+            Toast.makeText(service, R.string.picker_block_in_list, Toast.LENGTH_LONG).show();
+            return;
+        }
+        String selectorDesc =
+                ElementPickerRuleGenerator.getSelectorDescription(node, currentRootNode);
         showConfirmationOverlay(node, selectorDesc, generatedRule, Mode.BLOCK);
     }
 
@@ -707,7 +711,11 @@ public class ElementPickerOverlay {
         if (selector == null) {
             // Refused rather than approximated: this element has nothing stable enough to
             // identify, and a rule built on a guess would eventually tap something else.
-            Toast.makeText(service, R.string.picker_open_unsupported, Toast.LENGTH_LONG).show();
+            Toast.makeText(service,
+                    ElementPickerRuleGenerator.positionShiftsOnScroll(node, currentRootNode)
+                            ? R.string.picker_open_in_list
+                            : R.string.picker_open_unsupported,
+                    Toast.LENGTH_LONG).show();
             return;
         }
 
