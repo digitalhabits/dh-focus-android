@@ -7,6 +7,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.*;
 import static org.mockito.Mockito.*;
@@ -403,6 +404,37 @@ public class ElementPickerRuleGeneratorTest {
     public void hideAllRefusesClassNamesContainingPathSeparators() {
         AccessibilityNodeInfo node = child(rootNode, "custom>View");
         assertEquals(0, ElementPickerRuleGenerator.countMatchesForAll(node, rootNode));
+    }
+
+    @Test
+    @Config(sdk = 35)
+    public void verticalComposeCollectionDoesNotOfferNumberedRows() {
+        AccessibilityNodeInfo list = child(rootNode, "android.view.View");
+        list.setViewIdResourceName("com.example:id/list");
+        list.setCollectionInfo(AccessibilityNodeInfo.CollectionInfo.obtain(9, 1, false));
+        list.setScrollable(true);
+        list.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_DOWN);
+        AccessibilityNodeInfo row = child(list, "android.view.View");
+        AccessibilityNodeInfo icon = child(row, "android.widget.ImageView");
+
+        assertNull(ElementPickerRuleGenerator.generateRule(icon, rootNode, "com.example", null));
+        assertNull(ElementPickerRuleGenerator.navigationSelector(icon, rootNode));
+        assertEquals("com.example##viewId=com.example:id/list"
+                        + "##childPath=android.view.View[*]>android.widget.ImageView[*]",
+                ElementPickerRuleGenerator.generateRuleForAll(icon, rootNode, "com.example", null));
+    }
+
+    @Test
+    @Config(sdk = 35)
+    public void horizontalTabCollectionKeepsNumberedTabs() {
+        AccessibilityNodeInfo bar = child(rootNode, "android.view.View");
+        bar.setViewIdResourceName("com.example:id/tabs");
+        bar.setCollectionInfo(AccessibilityNodeInfo.CollectionInfo.obtain(1, 6, false));
+        bar.setScrollable(true);
+        bar.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_RIGHT);
+        AccessibilityNodeInfo tab = child(bar, "android.view.View");
+
+        assertNotNull(ElementPickerRuleGenerator.navigationSelector(tab, rootNode));
     }
 
     @Test
