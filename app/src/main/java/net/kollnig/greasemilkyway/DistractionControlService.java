@@ -109,10 +109,11 @@ public class DistractionControlService extends BaseDistractionControlService {
 
                     @Override
                     public void onPickerDone(String packageName) {
-                        stopPickerMode();
                         if (packageName == null || packageName.isEmpty()) {
+                            stopPickerMode();
                             return;
                         }
+                        stopPickerMode(false);
                         Intent detailIntent = new Intent(DistractionControlService.this,
                                 AppDetailActivity.class);
                         detailIntent.putExtra(AppDetailActivity.EXTRA_PACKAGE_NAME, packageName);
@@ -207,6 +208,10 @@ public class DistractionControlService extends BaseDistractionControlService {
     }
 
     public void stopPickerMode() {
+        stopPickerMode(true);
+    }
+
+    private void stopPickerMode(boolean resumeBlocking) {
         if (pickerOverlay == null || pickerNotification == null) {
             return;
         }
@@ -215,6 +220,8 @@ public class DistractionControlService extends BaseDistractionControlService {
         pickerOverlay.hide();
         pickerNotification.showNotification(false);
         updateRules();
+        // Reload cancels pending frames. A stationary screen may send no further events.
+        if (resumeBlocking) reevaluateBlockingState();
     }
 
     private void saveAndApplyPickerRule(String ruleString) {

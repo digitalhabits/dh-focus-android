@@ -1,5 +1,6 @@
 package net.kollnig.greasemilkyway;
 
+import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.view.View;
@@ -139,6 +140,42 @@ public class BlockingServiceTest {
 
     @Test public void missingNavigationBoundaryDoesNotCoverTheWholeWindow() {
         linkedInFeed(true, false);
+        assertEquals(Collections.emptyList(), overlays);
+    }
+
+    private void openPicker() {
+        AccessibilityNodeInfo root = node("android.widget.FrameLayout", 0, 600);
+        AccessibilityNodeInfo button = node("android.widget.Button", 400, 500);
+        when(root.findAccessibilityNodeInfosByViewId("com.whatsapp:id/extended_mini_fab"))
+                .thenReturn(Collections.singletonList(button));
+        service.connect("com.whatsapp", "Hide AI button", root);
+        assertEquals(Collections.singletonList(new Rect(0, 400, 1080, 500)), overlays);
+        service.startPickerMode();
+        shadowOf(Looper.getMainLooper()).idle();
+        overlays.clear();
+    }
+
+    @Test public void closingPickerRestoresBlockingWithoutAnotherEvent() {
+        openPicker();
+        service.stopPickerMode();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));
+        assertEquals(Collections.singletonList(new Rect(0, 400, 1080, 500)), overlays);
+    }
+
+    @Test public void closingPickerDoesNotRestoreOverlaysOverAnotherApp() {
+        openPicker();
+        service.stopPickerMode();
+        when(service.root.getPackageName()).thenReturn("com.example.other");
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));
+        assertEquals(Collections.emptyList(), overlays);
+    }
+
+    @Test public void closingPickerWhileScreenIsOffDoesNotResumeBlocking() {
+        openPicker();
+        service.sendBroadcast(new Intent(Intent.ACTION_SCREEN_OFF));
+        shadowOf(Looper.getMainLooper()).idle();
+        service.stopPickerMode();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));
         assertEquals(Collections.emptyList(), overlays);
     }
 }
