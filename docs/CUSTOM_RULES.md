@@ -32,6 +32,8 @@ Common keys:
 - `requiresViewId`: apply the rule only on screens showing this view
 - `requiresSelected`: apply the rule only when a given view, such as a navigation tab, is selected
 - `excludesViewId`: do not apply the rule on screens showing this view
+- `excludesChildViewId` skips an individual match if one of its direct children has this ID.
+  This keeps section headings visible when they share the same layout as list items.
 - `category`: group related rules in the rule list
 - `comment`: the name shown in the rule list. Rules for the same app that share
   a comment appear as **one switch**, turned on and off together — useful when

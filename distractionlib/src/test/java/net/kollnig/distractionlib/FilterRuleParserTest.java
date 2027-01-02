@@ -489,4 +489,13 @@ public class FilterRuleParserTest {
         assertFalse(rules.get(0).isPaused);
         assertEquals(0, rules.get(0).pausedUntil);
     }
+
+    @Test
+    public void childExclusionIsPartOfIdentityAndCannotBeEmpty() {
+        String base = "pkg##viewId=pkg:id/list##childPath=android.view.ViewGroup[*]";
+        List<FilterRule> rules = parser.parseRules(new String[]{
+                base, base + "##excludesChildViewId=pkg:id/title", base + "##excludesChildViewId="});
+        assertEquals(2, rules.size());
+        assertNotEquals(rules.get(0).identity(), rules.get(1).identity());
+    }
 }

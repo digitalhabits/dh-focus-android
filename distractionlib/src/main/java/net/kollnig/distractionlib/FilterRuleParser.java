@@ -73,6 +73,7 @@ public class FilterRuleParser {
             String selectedViewId = null;
             String selectedChildPath = null;
             String excludedViewId = null;
+            String excludedChildViewId = null;
             String category = null;
             int color = Color.WHITE;
             boolean blockTouches = true;
@@ -134,6 +135,10 @@ public class FilterRuleParser {
                         } else {
                             requiredViewId = value;
                         }
+                        break;
+                    case "excludesChildViewId":
+                        if (value.isEmpty()) malformedScreenMarker = true;
+                        excludedChildViewId = value;
                         break;
                     case "excludesViewId":
                         if (value.isEmpty()) {
@@ -210,7 +215,8 @@ public class FilterRuleParser {
 
             rules.add(new FilterRule(packageName, targetViewId, descriptions, descriptionMatch,
                     targetClassName, targetText, targetPath, targetChildPath, minThumbnailWidthDp,
-                    screenCondition, color, currentComment, category, line, blockTouches));
+                    screenCondition, color, currentComment, category, line, blockTouches,
+                    excludedChildViewId));
             currentComment = null;
         }
 

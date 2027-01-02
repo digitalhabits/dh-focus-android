@@ -1,0 +1,111 @@
+package net.kollnig.greasemilkyway;
+
+import android.graphics.Rect;
+import android.os.Looper;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import net.kollnig.distractionlib.FilterRule;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.mockito.Mockito.*;
+import static org.robolectric.Shadows.shadowOf;
+
+@RunWith(RobolectricTestRunner.class)
+public class BlockingServiceTest {
+    public static class TestService extends DistractionControlService {
+        final WindowManager windows = mock(WindowManager.class);
+        AccessibilityNodeInfo root;
+        String enabledRow;
+
+        @Override public Object getSystemService(String name) {
+            return WINDOW_SERVICE.equals(name) ? windows : super.getSystemService(name);
+        }
+
+        @Override public AccessibilityNodeInfo getRootInActiveWindow() {
+            return root;
+        }
+
+        @Override protected List<FilterRule> loadRules() {
+            List<FilterRule> rules = super.loadRules();
+            for (FilterRule rule : rules) rule.enabled = enabledRow.equals(rule.description);
+            return rules;
+        }
+
+        void connect(String pkg, String row, AccessibilityNodeInfo tree) {
+            root = tree;
+            when(root.getPackageName()).thenReturn(pkg);
+            enabledRow = row;
+            onServiceConnected();
+            reevaluateBlockingState();
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250));
+        }
+    }
+
+    private TestService service;
+    private final List<Rect> overlays = new ArrayList<>();
+
+    @Before public void setUp() {
+        service = Robolectric.buildService(TestService.class).create().get();
+        doAnswer(call -> {
+            WindowManager.LayoutParams p = call.getArgument(1);
+            overlays.add(new Rect(p.x, p.y, p.x + p.width, p.y + p.height));
+            return null;
+        }).when(service.windows).addView(any(View.class), any(WindowManager.LayoutParams.class));
+    }
+
+    @After public void tearDown() {
+        service.onDestroy();
+    }
+
+    private static AccessibilityNodeInfo node(String type, int top, int bottom,
+                                               AccessibilityNodeInfo... children) {
+        AccessibilityNodeInfo n = mock(AccessibilityNodeInfo.class);
+        when(n.getClassName()).thenReturn(type);
+        when(n.isVisibleToUser()).thenReturn(true);
+        when(n.getChildCount()).thenReturn(children.length);
+        for (int i = 0; i < children.length; i++) when(n.getChild(i)).thenReturn(children[i]);
+        doAnswer(call -> {
+            call.<Rect>getArgument(0).set(0, top, 1080, bottom);
+            return null;
+        }).when(n).getBoundsInScreen(any(Rect.class));
+        return n;
+    }
+
+    @Test public void channelsLeaveStatusRowsAndSectionHeadersAlone() {
+        AccessibilityNodeInfo title = node("android.widget.TextView", 20, 70);
+        when(title.getViewIdResourceName()).thenReturn("com.whatsapp:id/header_textview");
+        AccessibilityNodeInfo list = node("androidx.recyclerview.widget.RecyclerView", 0, 600,
+                node("android.view.ViewGroup", 0, 80, title),
+                node("android.widget.RelativeLayout", 80, 320),
+                node("android.view.ViewGroup", 320, 600));
+        AccessibilityNodeInfo root = node("android.widget.FrameLayout", 0, 600,
+                node("androidx.viewpager.widget.ViewPager", 0, 600, list));
+        when(root.findAccessibilityNodeInfosByViewId("com.whatsapp:id/updates_list"))
+                .thenReturn(Collections.singletonList(list));
+        service.connect("com.whatsapp", "Hide channels", root);
+        assertEquals(Collections.singletonList(new Rect(0, 320, 1080, 600)), overlays);
+    }
+
+    @Test public void legacyChannelLayoutStillMatches() {
+        AccessibilityNodeInfo list = node("androidx.recyclerview.widget.RecyclerView", 0, 600,
+                node("android.widget.RelativeLayout", 80, 320));
+        service.connect("com.whatsapp", "Hide channels",
+                node("android.widget.FrameLayout", 0, 600,
+                node("androidx.viewpager.widget.ViewPager", 0, 600, list)));
+        assertEquals(Collections.singletonList(new Rect(0, 80, 1080, 320)), overlays);
+    }
+}
