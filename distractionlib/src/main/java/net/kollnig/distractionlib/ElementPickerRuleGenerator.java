@@ -276,6 +276,11 @@ public class ElementPickerRuleGenerator {
             }
 
             CharSequence currentClass = current.getClassName();
+            if (currentClass != null && currentClass.toString().contains(">")) {
+                current.recycle();
+                parent.recycle();
+                return null;
+            }
             boolean isListRow = isRecyclingList(parent);
             boolean wildcard = matchSimilar && (segments.isEmpty() || isListRow);
             String index = wildcard
@@ -387,7 +392,7 @@ public class ElementPickerRuleGenerator {
     public static int countMatchesForAll(AccessibilityNodeInfo node,
                                          AccessibilityNodeInfo rootNode) {
         NodePath path = walkUp(node, rootNode, true, true);
-        if (path == null) return countGeneralizedSiblingMatches(node);
+        if (path == null) return 0;
 
         String[] segments = path.path.split(">");
         return path.anchorViewId == null

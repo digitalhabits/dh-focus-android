@@ -400,6 +400,12 @@ public class ElementPickerRuleGeneratorTest {
     }
 
     @Test
+    public void hideAllRefusesClassNamesContainingPathSeparators() {
+        AccessibilityNodeInfo node = child(rootNode, "custom>View");
+        assertEquals(0, ElementPickerRuleGenerator.countMatchesForAll(node, rootNode));
+    }
+
+    @Test
     public void generateRuleKeepsViewIdInsideScrollingList() {
         AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
         list.setViewIdResourceName("com.example:id/list");
