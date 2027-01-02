@@ -645,7 +645,8 @@ public class ElementPickerOverlay {
 
     private void updateBlockAllButton(AccessibilityNodeInfo node) {
         if (blockAllButton == null || currentRootNode == null) return;
-        int matches = ElementPickerRuleGenerator.countGeneralizedSiblingMatches(node);
+        int matches = ElementPickerRuleGenerator.countMatchesForAll(node,
+                currentRootNode);
         boolean tooBroad = ElementPickerRuleGenerator.refusesFullScreenSelection(node,
                 currentRootNode);
         blockAllButton.setText(service.getString(R.string.picker_block_all_count, matches));
