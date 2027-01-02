@@ -146,7 +146,7 @@ public class FilterRuleParser {
                         break;
                     case "excludesViewId":
                         if (value.isEmpty()) {
-                            Log.e(TAG, "Invalid excludesViewId value: " + value);
+                            Log.e(TAG, "Invalid excludesViewId value");
                             malformedScreenMarker = true;
                         } else {
                             excludedViewId = value;
