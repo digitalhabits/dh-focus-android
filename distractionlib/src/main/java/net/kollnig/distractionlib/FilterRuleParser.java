@@ -74,6 +74,7 @@ public class FilterRuleParser {
             String selectedChildPath = null;
             String excludedViewId = null;
             String excludedChildViewId = null;
+            String clipAboveViewId = null;
             String category = null;
             int color = Color.WHITE;
             boolean blockTouches = true;
@@ -135,6 +136,10 @@ public class FilterRuleParser {
                         } else {
                             requiredViewId = value;
                         }
+                        break;
+                    case "clipAboveViewId":
+                        if (value.isEmpty()) malformedScreenMarker = true;
+                        clipAboveViewId = value;
                         break;
                     case "excludesChildViewId":
                         if (value.isEmpty()) malformedScreenMarker = true;
@@ -199,6 +204,13 @@ public class FilterRuleParser {
                 continue;
             }
 
+            if (clipAboveViewId != null && (TextUtils.isEmpty(targetViewId)
+                    || !TextUtils.isEmpty(targetChildPath) || !TextUtils.isEmpty(targetPath)
+                    || !descriptions.isEmpty())) {
+                Log.e(TAG, "Clipping requires a direct view ID match");
+                continue;
+            }
+
             if (malformedScreenMarker) {
                 // A screen marker exists to keep a rule off screens it was not written for.
                 // A marker that cannot be read is a broken guardrail, not an absent one, so the
@@ -216,7 +228,7 @@ public class FilterRuleParser {
             rules.add(new FilterRule(packageName, targetViewId, descriptions, descriptionMatch,
                     targetClassName, targetText, targetPath, targetChildPath, minThumbnailWidthDp,
                     screenCondition, color, currentComment, category, line, blockTouches,
-                    excludedChildViewId));
+                    excludedChildViewId, clipAboveViewId));
             currentComment = null;
         }
 

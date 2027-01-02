@@ -97,7 +97,7 @@ def parse_rule(line):
                 rule['requiredViewId'] = value
             else:
                 rule['malformedScreenMarker'] = True
-        elif key == 'excludesChildViewId' and not value:
+        elif key in ('clipAboveViewId', 'excludesChildViewId') and not value:
             rule['malformedScreenMarker'] = True
         elif key == 'excludesViewId':
             if value:
@@ -106,6 +106,9 @@ def parse_rule(line):
                 rule['malformedScreenMarker'] = True
         else:
             rule[key] = value
+    if rule.get('clipAboveViewId') and (not rule.get('viewId') or rule.get('childPath')
+                                        or rule.get('path') or rule.get('desc')):
+        rule['malformedScreenMarker'] = True
     return rule
 
 
@@ -276,10 +279,23 @@ def check(dump_path, rule, density, window_index):
     min_width_px = round(rule['minThumbnailWidthDp'] * density)
     print('  matched %d element(s) by %s' % (len(targets), how))
 
+    clip = rule.get('clipAboveViewId')
+    limit = None
+    if clip:
+        tops = [y for n in by_view_id(root, clip) if visible(n)
+                for x, y, right, bottom in [bounds(n)] if x < right and y < bottom]
+        if not tops:
+            print('  NOT APPLIED: no visible clipping marker')
+            return 0
+        limit = min(tops)
+        print('  clip above y=%d' % limit)
+
     covered = 0
     for target in targets:
         excluded = rule.get('excludesChildViewId')
         skip = excluded and any(c.get('resource-id') == excluded for c in target)
+        if limit is not None and bounds(target)[1] >= limit:
+            skip = True
         kept = not skip and has_thumbnail(target, min_width_px)
         covered += kept
         print('    %-6s %s' % ('COVER' if kept else 'keep', label(target)))

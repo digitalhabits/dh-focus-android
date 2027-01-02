@@ -498,4 +498,15 @@ public class FilterRuleParserTest {
         assertEquals(2, rules.size());
         assertNotEquals(rules.get(0).identity(), rules.get(1).identity());
     }
+
+    @Test
+    public void clippingNeedsADirectTargetAndAValidBoundary() {
+        String base = "pkg##viewId=pkg:id/feed";
+        String clipped = base + "##clipAboveViewId=pkg:id/bar";
+        List<FilterRule> rules = parser.parseRules(new String[]{
+                base, clipped, base + "##clipAboveViewId=", clipped + "##childPath=View[0]",
+                clipped + "##desc=icon", "pkg##text=feed##clipAboveViewId=pkg:id/bar"});
+        assertEquals(2, rules.size());
+        assertNotEquals(rules.get(0).identity(), rules.get(1).identity());
+    }
 }

@@ -65,6 +65,8 @@ public class ServiceConfig {
                     + "##comment=Hide channels",
             "com.whatsapp##category=Channels##viewId=com.whatsapp:id/updates_list"
                     + "##childPath=android.view.ViewGroup[*]##comment=Hide channels",
+            "com.linkedin.android##category=Feed##viewId=com.linkedin.android:id/sdui_compose_view"
+                    + "##comment=Hide feed item",
     };
 
     private final SharedPreferences prefs;
