@@ -1001,6 +1001,9 @@ public abstract class BaseDistractionControlService extends AccessibilityService
         if (condition.requiredViewId != null && !isViewPresent(root, condition.requiredViewId)) {
             return false;
         }
+        if (condition.excludedViewId != null && isViewPresent(root, condition.excludedViewId)) {
+            return false;
+        }
         return condition.selectedViewId == null || isMarkerSelected(root, condition);
     }
 

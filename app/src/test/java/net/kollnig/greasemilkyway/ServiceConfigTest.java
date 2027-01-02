@@ -450,13 +450,19 @@ public class ServiceConfigTest {
      * under. Editing a bundled rule's viewId/desc/path/blockTouches therefore
      * silently drops the saved state of everyone upgrading from 0.9.1 -- which
      * is defensible for a rule that genuinely now targets something else, but
-     * must be a deliberate choice rather than a slip. Adding new rules is fine.
+     * must be a deliberate choice rather than a slip. Adding new rules is fine,
+     * and so is replacing one through {@link ServiceConfig#REPLACED_RULES}.
      */
     @Test
     public void everySnapshotRuleStillExistsInTheBundledRules() {
         Set<String> current = new HashSet<>();
         for (FilterRule rule : parseAsset("distraction_rules.txt")) {
             current.add(rule.identity());
+        }
+
+        for (FilterRule replaced : new FilterRuleParser()
+                .parseRules(ServiceConfig.REPLACED_RULES)) {
+            current.add(replaced.identity());
         }
 
         for (FilterRule legacy : parseAsset("legacy_rules_v0.txt")) {
@@ -477,8 +483,15 @@ public class ServiceConfigTest {
         }
 
         List<FilterRule> rules = config.getRules();
+        Set<String> replaced = new HashSet<>();
+        for (FilterRule rule : new FilterRuleParser().parseRules(ServiceConfig.REPLACED_RULES)) {
+            replaced.add(rule.identity());
+        }
 
         for (FilterRule legacy : legacyRules) {
+            if (replaced.contains(legacy.identity())) {
+                legacy = bundledRule(rules, legacy.packageName, legacy.description);
+            }
             FilterRule current = null;
             for (FilterRule rule : rules) {
                 if (rule.identity().equals(legacy.identity())) {
@@ -872,6 +885,62 @@ public class ServiceConfigTest {
             assertNotNull("no comment: " + rule.ruleString, rule.description);
             assertFalse("blank comment: " + rule.ruleString, rule.description.trim().isEmpty());
         }
+    }
+
+    // --- Bundled rules replaced by a narrower one ---
+
+    private static FilterRule bundledRule(List<FilterRule> rules, String pkg, String comment) {
+        for (FilterRule rule : rules) {
+            if (!rule.isCustom && pkg.equals(rule.packageName)
+                    && comment.equals(rule.description)) {
+                return rule;
+            }
+        }
+        throw new AssertionError("no bundled rule \"" + comment + "\" for " + pkg);
+    }
+
+    @Test
+    public void aiButtonRuleSkipsTheUpdatesTab() {
+        FilterRule rule = bundledRule(config.getRules(), "com.whatsapp", "Hide AI button");
+
+        assertNotNull(rule.screenCondition);
+        assertEquals("com.whatsapp:id/updates_list", rule.screenCondition.excludedViewId);
+    }
+
+    @Test
+    public void everyReplacedRuleHandsItsStateToItsReplacement() {
+        long pausedUntil = System.currentTimeMillis() + 60000;
+        for (FilterRule old : new FilterRuleParser().parseRules(ServiceConfig.REPLACED_RULES)) {
+            config.setRuleEnabled(old, true);
+            config.setRulePausedUntil(old, pausedUntil);
+
+            FilterRule current = bundledRule(config.getRules(), old.packageName, old.description);
+
+            assertNotEquals(old.identity(), current.identity());
+            assertTrue(config.isRuleEnabled(current));
+            assertEquals(pausedUntil, config.getRulePausedUntil(current));
+        }
+    }
+
+    @Test
+    public void replacedRuleStateDoesNotOverrideALaterChoice() {
+        FilterRule old = new FilterRuleParser().parseRules(ServiceConfig.REPLACED_RULES).get(0);
+        config.setRuleEnabled(old, true);
+        FilterRule current = bundledRule(config.getRules(), old.packageName, old.description);
+
+        config.setRuleEnabled(current, false);
+        config.getRules();
+
+        assertFalse(config.isRuleEnabled(current));
+    }
+
+    @Test
+    public void replacementStaysOffWhenTheOldRuleWasNeverUsed() {
+        FilterRule old = new FilterRuleParser().parseRules(ServiceConfig.REPLACED_RULES).get(0);
+
+        FilterRule current = bundledRule(config.getRules(), old.packageName, old.description);
+
+        assertFalse(config.isRuleEnabled(current));
     }
 
     // --- New rules joining an existing row ---

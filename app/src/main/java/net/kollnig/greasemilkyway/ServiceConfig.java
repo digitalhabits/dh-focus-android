@@ -52,6 +52,15 @@ public class ServiceConfig {
     private static final String LEGACY_RULES_V0_FILE = "legacy_rules_v0.txt";
     /** 1: rule keys derived from rule identity rather than ruleString.hashCode(). */
     private static final int PREFS_VERSION = 1;
+    /**
+     * Bundled rules, as they last shipped, whose matching fields have since changed. The rule
+     * now carrying the same comment takes over their saved state; without an entry here it
+     * would start switched off for everyone who had the old one on.
+     */
+    static final String[] REPLACED_RULES = {
+            "com.whatsapp##category=AI features##viewId=com.whatsapp:id/extended_mini_fab"
+                    + "##desc=##comment=Hide AI button",
+    };
 
     private final SharedPreferences prefs;
     private final FilterRuleParser ruleParser;
@@ -214,8 +223,7 @@ public class ServiceConfig {
             if (row == null) {
                 continue;
             }
-            if (prefs.contains(KEY_RULE_ENABLED + ruleKeySuffix(rule))
-                    || prefs.contains(KEY_PAUSE_UNTIL_RULE_ + ruleKeySuffix(rule))) {
+            if (hasSavedState(rule)) {
                 if (!savedByRow.containsKey(row)) {
                     savedByRow.put(row, rule);
                 }
@@ -247,6 +255,12 @@ public class ServiceConfig {
         if (editor != null) {
             editor.apply();
         }
+    }
+
+    private boolean hasSavedState(FilterRule rule) {
+        String suffix = ruleKeySuffix(rule);
+        return prefs.contains(KEY_RULE_ENABLED + suffix)
+                || prefs.contains(KEY_PAUSE_UNTIL_RULE_ + suffix);
     }
 
     /** Mirrors how {@link RuleRows#mergeRules} groups built-in blocking rules into one row. */
@@ -307,7 +321,13 @@ public class ServiceConfig {
         // rules' legacy state would be orphaned permanently instead of picked
         // up on a later, successful load.
         migrateRuleKeys(rules, defaultRulesReadOk);
-        inheritSiblingState(rules);
+        List<FilterRule> stateSources = new ArrayList<>(rules);
+        for (FilterRule replaced : ruleParser.parseRules(REPLACED_RULES)) {
+            if (hasSavedState(replaced)) {
+                stateSources.add(replaced);
+            }
+        }
+        inheritSiblingState(stateSources);
 
         // Apply saved enabled states
         long currentTime = System.currentTimeMillis();

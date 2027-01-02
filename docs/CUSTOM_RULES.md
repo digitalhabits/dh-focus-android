@@ -31,6 +31,7 @@ Common keys:
   e.g. video cards
 - `requiresViewId`: apply the rule only on screens showing this view
 - `requiresSelected`: apply the rule only when a given view, such as a navigation tab, is selected
+- `excludesViewId`: do not apply the rule on screens showing this view
 - `category`: group related rules in the rule list
 - `comment`: the name shown in the rule list. Rules for the same app that share
   a comment appear as **one switch**, turned on and off together — useful when
@@ -102,8 +103,11 @@ com.example.app##viewId=com.example.app:id/list##childPath=android.view.ViewGrou
 
 Both keys are positive conditions, and rules are applied only once their markers are found. If
 an app update renames a marker, the rule therefore stops matching and that content becomes
-visible again, rather than spreading to screens it was never meant to cover. Prefer this over
-writing a rule that has to be right about which screens to skip.
+visible again, rather than spreading to screens it was never meant to cover.
+
+`excludesViewId=<view-id>` is the opposite: it keeps the rule off screens showing that view. If
+the marker is renamed, the rule covers those screens again, so prefer the positive keys and use
+this only when the screen you want has nothing dependable to identify it by.
 
 ## Examples
 
