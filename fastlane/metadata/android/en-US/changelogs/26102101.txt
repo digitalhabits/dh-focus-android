@@ -1,0 +1,3 @@
+- Updated blocking for the LinkedIn feed and WhatsApp channels.
+- New rules for an existing switch inherit its settings and pause.
+- Clarified the controls for managing apps and closing the element picker.
