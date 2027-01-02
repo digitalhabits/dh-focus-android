@@ -235,7 +235,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
     protected final void reevaluateBlockingState() {
         cancelProcessEvent();
         cancelClearCheck();
-        if (!shouldProcessRules()) {
+        if (!screenOn || !shouldProcessRules()) {
             forceClearAllOverlays();
             return;
         }
