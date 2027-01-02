@@ -498,8 +498,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
             try {
                 boolean clicked = clickNodeOrAncestor(target);
                 if (clicked) {
-                    Log.i(getLogTag(), "Auto-navigated " + rule.packageName + ": "
-                            + rule.description);
+                    Log.i(getLogTag(), "Auto-navigated " + rule.packageName);
                 }
                 return clicked;
             } finally {
@@ -1142,7 +1141,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
                     try {
                         index = Integer.parseInt(indexStr);
                     } catch (NumberFormatException e) {
-                        Log.w(getLogTag(), "Invalid path index: " + indexStr);
+                        Log.w(getLogTag(), "Invalid path index");
                         for (AccessibilityNodeInfo n : currentNodes) {
                             if (n != root) n.recycle();
                         }

@@ -41,28 +41,19 @@ public class FilterRuleParser {
         List<FilterRule> rules = new ArrayList<>();
         String currentComment = null;
 
-        boolean debug = Log.isLoggable(TAG, Log.DEBUG);
-
         for (String line : raw) {
-            if (debug) {
-                Log.d(TAG, "Parsing line: " + line);
-            }
-
             if (TextUtils.isEmpty(line)) {
                 continue;
             }
 
             if (line.trim().startsWith("//")) {
                 currentComment = line.trim().substring(2).trim();
-                if (debug) {
-                    Log.d(TAG, "Found comment: " + currentComment);
-                }
                 continue;
             }
 
             String[] parts = line.split("##");
             if (parts.length < 2) {
-                Log.w(TAG, "Invalid rule format: " + line);
+                Log.w(TAG, "Invalid rule format");
                 continue;
             }
 
@@ -114,7 +105,7 @@ public class FilterRuleParser {
                         try {
                             color = Color.parseColor(value.startsWith("#") ? value : "#" + value);
                         } catch (IllegalArgumentException e) {
-                            Log.e(TAG, "Invalid color format: " + value);
+                            Log.e(TAG, "Invalid color format");
                         }
                         break;
                     case "blockTouches":
@@ -137,7 +128,7 @@ public class FilterRuleParser {
                         break;
                     case "requiresViewId":
                         if (value.isEmpty()) {
-                            Log.e(TAG, "Invalid requiresViewId value: " + value);
+                            Log.e(TAG, "Invalid requiresViewId value");
                             malformedScreenMarker = true;
                         } else {
                             requiredViewId = value;
@@ -147,7 +138,7 @@ public class FilterRuleParser {
                         int split = value.indexOf('>');
                         if (split < 0) {
                             if (value.isEmpty()) {
-                                Log.e(TAG, "Invalid requiresSelected value: " + value);
+                                Log.e(TAG, "Invalid requiresSelected value");
                                 malformedScreenMarker = true;
                             } else {
                                 selectedViewId = value;
@@ -157,7 +148,7 @@ public class FilterRuleParser {
                             String anchor = value.substring(0, split).trim();
                             String childPath = value.substring(split + 1).trim();
                             if (anchor.isEmpty() || childPath.isEmpty()) {
-                                Log.e(TAG, "Invalid requiresSelected value: " + value);
+                                Log.e(TAG, "Invalid requiresSelected value");
                                 malformedScreenMarker = true;
                             } else {
                                 selectedViewId = anchor;
@@ -170,7 +161,7 @@ public class FilterRuleParser {
                         FilterRule.DescriptionMatch parsed =
                                 FilterRule.DescriptionMatch.parse(value);
                         if (parsed == null) {
-                            Log.e(TAG, "Invalid descMatch value: " + value);
+                            Log.e(TAG, "Invalid descMatch value");
                             malformedDescriptionMatch = true;
                         } else {
                             descriptionMatch = parsed;
@@ -190,7 +181,7 @@ public class FilterRuleParser {
                 // An unreadable comparison mode would silently fall back to exact matching,
                 // which is a different rule from the one that was written. Dropping it is the
                 // same fail-closed choice made for screen markers below.
-                Log.e(TAG, "Dropping rule with malformed descMatch: " + line);
+                Log.e(TAG, "Dropping rule with malformed descMatch");
                 continue;
             }
 
@@ -198,7 +189,7 @@ public class FilterRuleParser {
                 // A screen marker exists to keep a rule off screens it was not written for.
                 // A marker that cannot be read is a broken guardrail, not an absent one, so the
                 // rule is dropped rather than applied without the restriction it was given.
-                Log.e(TAG, "Dropping rule with malformed screen marker: " + line);
+                Log.e(TAG, "Dropping rule with malformed screen marker");
                 continue;
             }
 
@@ -236,9 +227,9 @@ public class FilterRuleParser {
             if (widthDp >= MIN_ACCEPTED_THUMBNAIL_WIDTH_DP) {
                 return widthDp;
             }
-            Log.e(TAG, "hasThumbnail width too small, using default: " + value);
+            Log.e(TAG, "hasThumbnail width too small, using default");
         } catch (NumberFormatException e) {
-            Log.e(TAG, "Invalid hasThumbnail value, using default: " + value);
+            Log.e(TAG, "Invalid hasThumbnail value, using default");
         }
         return DEFAULT_MIN_THUMBNAIL_WIDTH_DP;
     }

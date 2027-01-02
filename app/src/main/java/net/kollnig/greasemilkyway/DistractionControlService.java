@@ -261,7 +261,7 @@ public class DistractionControlService extends BaseDistractionControlService {
     }
 
     private void undoPickerNavigationRule(String ruleString) {
-        Log.i(TAG, "Undoing picker navigation rule: " + ruleString);
+        Log.i(TAG, "Undoing picker navigation rule");
         config.removeCustomNavigationRule(ruleString);
 
         FilterRuleParser parser = new FilterRuleParser();
@@ -274,7 +274,7 @@ public class DistractionControlService extends BaseDistractionControlService {
     }
 
     private void undoPickerRule(String ruleString) {
-        Log.i(TAG, "Undoing picker rule: " + ruleString);
+        Log.i(TAG, "Undoing picker rule");
         config.removeCustomRule(ruleString);
 
         FilterRuleParser parser = new FilterRuleParser();
