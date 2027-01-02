@@ -2,6 +2,7 @@ package net.kollnig.distractionlib;
 
 import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -221,17 +222,20 @@ public class ElementPickerRuleGenerator {
         return anchored != null && anchored.shiftsOnScroll;
     }
 
-    /**
-     * Recognised by class because the accessibility flags do not separate these from fixed
-     * containers: a list that fits on screen is not scrollable, and tab bars also report
-     * collection info. Lists drawn by Compose are not recognised.
-     */
     static boolean isRecyclingList(AccessibilityNodeInfo node) {
         CharSequence className = node.getClassName();
         if (className == null) return false;
         String name = className.toString();
-        return name.endsWith("RecyclerView") || name.endsWith("ListView")
-                || name.endsWith("GridView");
+        if (name.endsWith("RecyclerView") || name.endsWith("ListView")
+                || name.endsWith("GridView")) return true;
+
+        // Compose also exposes tab strips as collections. Require vertical scrolling
+        // to avoid refusing stable tab positions used by Open on launch.
+        if (!"android.view.View".equals(name) || node.getCollectionInfo() == null
+                || !node.isScrollable()) return false;
+        List<AccessibilityAction> actions = node.getActionList();
+        return actions.contains(AccessibilityAction.ACTION_SCROLL_UP)
+                || actions.contains(AccessibilityAction.ACTION_SCROLL_DOWN);
     }
 
     public static String generatePath(AccessibilityNodeInfo target, AccessibilityNodeInfo rootNode) {
