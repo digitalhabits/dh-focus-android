@@ -937,7 +937,27 @@ public abstract class BaseDistractionControlService extends AccessibilityService
         }
     }
 
+    private static int visibleTop(AccessibilityNodeInfo root, String id) {
+        List<AccessibilityNodeInfo> markers = root.findAccessibilityNodeInfosByViewId(id);
+        if (markers == null) return Integer.MIN_VALUE;
+        Rect bounds = new Rect();
+        int top = Integer.MAX_VALUE;
+        for (AccessibilityNodeInfo marker : markers) {
+            try {
+                if (!marker.isVisibleToUser()) continue;
+                marker.getBoundsInScreen(bounds);
+                if (!bounds.isEmpty()) top = Math.min(top, bounds.top);
+            } finally {
+                if (marker != root) marker.recycle();
+            }
+        }
+        return top == Integer.MAX_VALUE ? Integer.MIN_VALUE : top;
+    }
+
     private void applyViewIdRule(FilterRule rule, AccessibilityNodeInfo root) {
+        int bottom = rule.clipAboveViewId == null
+                ? Integer.MAX_VALUE : visibleTop(root, rule.clipAboveViewId);
+        if (bottom == Integer.MIN_VALUE) return;
         List<AccessibilityNodeInfo> matches =
                 root.findAccessibilityNodeInfosByViewId(rule.targetViewId);
         if (matches == null) {
@@ -946,7 +966,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
         for (AccessibilityNodeInfo match : matches) {
             try {
                 if (match.isVisibleToUser()) {
-                    processTargetView(match, rule);
+                    processTargetView(match, rule, -1, bottom);
                 }
             } finally {
                 match.recycle();
@@ -1209,6 +1229,11 @@ public abstract class BaseDistractionControlService extends AccessibilityService
     }
 
     private void processTargetView(AccessibilityNodeInfo node, FilterRule rule, int matchIndex) {
+        processTargetView(node, rule, matchIndex, Integer.MAX_VALUE);
+    }
+
+    private void processTargetView(AccessibilityNodeInfo node, FilterRule rule, int matchIndex,
+                                   int bottom) {
         if (rule.excludedChildViewId != null && hasChildWithId(node, rule.excludedChildViewId)) {
             return;
         }
@@ -1221,6 +1246,7 @@ public abstract class BaseDistractionControlService extends AccessibilityService
                 || (rule.targetChildPath != null && !rule.targetChildPath.isEmpty())) {
             Rect bounds = new Rect();
             node.getBoundsInScreen(bounds);
+            bounds.bottom = Math.min(bounds.bottom, bottom);
             if (!bounds.isEmpty()) {
                 addOverlay(bounds, rule, matchIndex);
             }

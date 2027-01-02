@@ -34,6 +34,9 @@ Common keys:
 - `excludesViewId`: do not apply the rule on screens showing this view
 - `excludesChildViewId` skips an individual match if one of its direct children has this ID.
   This keeps section headings visible when they share the same layout as list items.
+- `clipAboveViewId` limits a direct `viewId` overlay to the area above the top edge of a visible
+  marker, such as a bottom navigation bar. If the marker is absent, the rule does nothing.
+  Use it without `desc`, `path` or `childPath`.
 - `category`: group related rules in the rule list
 - `comment`: the name shown in the rule list. Rules for the same app that share
   a comment appear as **one switch**, turned on and off together — useful when

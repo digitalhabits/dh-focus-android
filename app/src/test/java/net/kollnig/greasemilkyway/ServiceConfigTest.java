@@ -911,14 +911,24 @@ public class ServiceConfigTest {
     public void everyReplacedRuleHandsItsStateToItsReplacement() {
         long pausedUntil = System.currentTimeMillis() + 60000;
         for (FilterRule old : new FilterRuleParser().parseRules(ServiceConfig.REPLACED_RULES)) {
+            if ("com.linkedin.android".equals(old.packageName)
+                    && context.getPackageName().endsWith(".lite")) {
+                assertFalse(config.getRules().stream()
+                        .anyMatch(rule -> old.packageName.equals(rule.packageName)));
+                continue;
+            }
             config.setRuleEnabled(old, true);
             config.setRulePausedUntil(old, pausedUntil);
 
-            FilterRule current = bundledRule(config.getRules(), old.packageName, old.description);
-
-            assertNotEquals(old.identity(), current.identity());
-            assertTrue(config.isRuleEnabled(current));
-            assertEquals(pausedUntil, config.getRulePausedUntil(current));
+            List<FilterRule> rules = config.getRules();
+            bundledRule(rules, old.packageName, old.description);
+            for (FilterRule current : rules) {
+                if (current.isCustom || !old.packageName.equals(current.packageName)
+                        || !old.description.equals(current.description)) continue;
+                assertNotEquals(old.identity(), current.identity());
+                assertTrue(config.isRuleEnabled(current));
+                assertEquals(pausedUntil, config.getRulePausedUntil(current));
+            }
         }
     }
 

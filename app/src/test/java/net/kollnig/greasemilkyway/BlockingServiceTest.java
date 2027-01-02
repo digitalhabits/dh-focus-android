@@ -108,4 +108,37 @@ public class BlockingServiceTest {
                 node("androidx.viewpager.widget.ViewPager", 0, 600, list)));
         assertEquals(Collections.singletonList(new Rect(0, 80, 1080, 320)), overlays);
     }
+
+    private void linkedInFeed(boolean selected, boolean barVisible) {
+        org.junit.Assume.assumeTrue(new ServiceConfig(service).getRules().stream()
+                .anyMatch(rule -> "com.linkedin.android".equals(rule.packageName)));
+        AccessibilityNodeInfo root = node("android.widget.FrameLayout", 0, 2424);
+        AccessibilityNodeInfo feed = node("android.view.View", 289, 2424);
+        AccessibilityNodeInfo tab = node("android.view.View", 2235, 2361);
+        AccessibilityNodeInfo bar = node("android.view.ViewGroup", 2232, 2424);
+        when(tab.isSelected()).thenReturn(selected);
+        when(bar.isVisibleToUser()).thenReturn(barVisible);
+        when(root.findAccessibilityNodeInfosByViewId("com.linkedin.android:id/sdui_compose_view"))
+                .thenReturn(Collections.singletonList(feed));
+        when(root.findAccessibilityNodeInfosByViewId("com.linkedin.android:id/tab_feed"))
+                .thenReturn(Collections.singletonList(tab));
+        when(root.findAccessibilityNodeInfosByViewId("com.linkedin.android:id/home_bottom_bar"))
+                .thenReturn(Collections.singletonList(bar));
+        service.connect("com.linkedin.android", "Hide feed item", root);
+    }
+
+    @Test public void linkedInFeedStopsAboveNavigation() {
+        linkedInFeed(true, true);
+        assertEquals(Collections.singletonList(new Rect(0, 289, 1080, 2232)), overlays);
+    }
+
+    @Test public void otherLinkedInTabsCanReuseTheFeedContainer() {
+        linkedInFeed(false, true);
+        assertEquals(Collections.emptyList(), overlays);
+    }
+
+    @Test public void missingNavigationBoundaryDoesNotCoverTheWholeWindow() {
+        linkedInFeed(true, false);
+        assertEquals(Collections.emptyList(), overlays);
+    }
 }

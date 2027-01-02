@@ -31,6 +31,7 @@ public class FilterRule {
      */
     public final String targetChildPath;
     public final String excludedChildViewId;
+    public final String clipAboveViewId;
     /**
      * Minimum width in dp of an image inside the matched element for that element to count as
      * a media card. Zero disables the check. Measured absolutely rather than relative to the
@@ -200,14 +201,16 @@ public class FilterRule {
                       String category, String ruleString, boolean blockTouches) {
         this(pkg, viewId, descs, descriptionMatch, className, text, path, childPath,
                 minThumbnailWidthDp, screenCondition, color, description, category, ruleString,
-                blockTouches, null);
+                blockTouches, null, null);
     }
 
     FilterRule(String pkg, String viewId, Set<String> descs,
                DescriptionMatch descriptionMatch, String className, String text,
                String path, String childPath, int minThumbnailWidthDp,
                ScreenCondition screenCondition, int color, String description,
-               String category, String ruleString, boolean blockTouches, String excludedChildViewId) {
+               String category, String ruleString, boolean blockTouches,
+               String excludedChildViewId, String clipAboveViewId) {
+        this.clipAboveViewId = clipAboveViewId;
         this.excludedChildViewId = excludedChildViewId;
         this.descriptionMatch =
                 descriptionMatch == null ? DescriptionMatch.EXACT : descriptionMatch;
@@ -286,6 +289,9 @@ public class FilterRule {
         }
         if (excludedChildViewId != null) {
             identity.append("\nexcludesChildViewId=").append(excludedChildViewId);
+        }
+        if (clipAboveViewId != null) {
+            identity.append("\nclipAboveViewId=").append(clipAboveViewId);
         }
         return identity.toString();
     }
