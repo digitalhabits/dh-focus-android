@@ -60,6 +60,11 @@ public class ServiceConfig {
     static final String[] REPLACED_RULES = {
             "com.whatsapp##category=AI features##viewId=com.whatsapp:id/extended_mini_fab"
                     + "##desc=##comment=Hide AI button",
+            "com.whatsapp##category=Channels##path=androidx.viewpager.widget.ViewPager[0]>"
+                    + "androidx.recyclerview.widget.RecyclerView[0]>android.widget.RelativeLayout[*]"
+                    + "##comment=Hide channels",
+            "com.whatsapp##category=Channels##viewId=com.whatsapp:id/updates_list"
+                    + "##childPath=android.view.ViewGroup[*]##comment=Hide channels",
     };
 
     private final SharedPreferences prefs;

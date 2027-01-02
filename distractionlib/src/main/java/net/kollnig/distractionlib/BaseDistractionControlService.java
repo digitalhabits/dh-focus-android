@@ -1209,6 +1209,9 @@ public abstract class BaseDistractionControlService extends AccessibilityService
     }
 
     private void processTargetView(AccessibilityNodeInfo node, FilterRule rule, int matchIndex) {
+        if (rule.excludedChildViewId != null && hasChildWithId(node, rule.excludedChildViewId)) {
+            return;
+        }
         if (!hasThumbnail(node, rule)) {
             return;
         }
@@ -1257,6 +1260,19 @@ public abstract class BaseDistractionControlService extends AccessibilityService
 
         float density = getResources().getDisplayMetrics().density;
         return subtreeContainsWideImage(node, Math.round(rule.minThumbnailWidthDp * density));
+    }
+
+    private static boolean hasChildWithId(AccessibilityNodeInfo node, String id) {
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            if (child == null) continue;
+            try {
+                if (id.equals(child.getViewIdResourceName())) return true;
+            } finally {
+                child.recycle();
+            }
+        }
+        return false;
     }
 
     private boolean subtreeContainsWideImage(AccessibilityNodeInfo node, int minWidth) {

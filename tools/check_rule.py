@@ -97,6 +97,8 @@ def parse_rule(line):
                 rule['requiredViewId'] = value
             else:
                 rule['malformedScreenMarker'] = True
+        elif key == 'excludesChildViewId' and not value:
+            rule['malformedScreenMarker'] = True
         elif key == 'excludesViewId':
             if value:
                 rule['excludedViewId'] = value
@@ -276,7 +278,9 @@ def check(dump_path, rule, density, window_index):
 
     covered = 0
     for target in targets:
-        kept = has_thumbnail(target, min_width_px)
+        excluded = rule.get('excludesChildViewId')
+        skip = excluded and any(c.get('resource-id') == excluded for c in target)
+        kept = not skip and has_thumbnail(target, min_width_px)
         covered += kept
         print('    %-6s %s' % ('COVER' if kept else 'keep', label(target)))
 
