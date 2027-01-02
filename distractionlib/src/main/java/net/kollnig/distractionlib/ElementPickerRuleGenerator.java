@@ -47,8 +47,8 @@ public class ElementPickerRuleGenerator {
         } else {
             NodePath anchored = generateAnchoredPath(node, rootNode);
             if (anchored != null && anchored.shiftsOnScroll) {
-                if (text == null || text.length() == 0) return null;
-                rule.append("##text=").append(sanitizeRuleValue(text.toString()));
+                if (!canStoreLabel(text)) return null;
+                rule.append("##text=").append(text);
             } else if (anchored != null && anchored.anchorViewId != null) {
                 rule.append("##viewId=").append(anchored.anchorViewId)
                         .append("##childPath=").append(anchored.path);
@@ -66,6 +66,14 @@ public class ElementPickerRuleGenerator {
         }
 
         return rule.toString();
+    }
+
+    private static boolean canStoreLabel(CharSequence text) {
+        if (text == null || text.length() == 0) return false;
+        String value = text.toString();
+        // Rules are line-based. A trailing hash joins the next field's ## delimiter.
+        return value.equals(value.trim()) && !value.contains("\n") && !value.contains("\r")
+                && !value.contains("##") && !value.endsWith("#");
     }
 
     /** A selector strong enough to click, together with the wording shown to the user. */
@@ -483,7 +491,7 @@ public class ElementPickerRuleGenerator {
         NodePath anchored = generateAnchoredPath(node, rootNode);
         if (anchored != null && anchored.shiftsOnScroll) {
             CharSequence text = node.getText();
-            return text != null && text.length() > 0
+            return canStoreLabel(text)
                     ? "Text: " + truncate(text.toString(), 50)
                     : null;
         }

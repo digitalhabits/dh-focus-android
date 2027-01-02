@@ -389,6 +389,17 @@ public class ElementPickerRuleGeneratorTest {
     }
 
     @Test
+    public void refusesListLabelsThatWouldChangeWhenSaved() {
+        AccessibilityNodeInfo list = child(rootNode, "android.widget.ListView");
+        AccessibilityNodeInfo label = child(list, "android.widget.TextView");
+        for (String text : new String[]{"A\nB", "A\rB", "A##B", " padded ", "  ", "A#"}) {
+            label.setText(text);
+            assertNull(ElementPickerRuleGenerator.generateRule(label, rootNode, "com.example", "row"));
+            assertNull(ElementPickerRuleGenerator.getSelectorDescription(label, rootNode));
+        }
+    }
+
+    @Test
     public void generateRuleKeepsViewIdInsideScrollingList() {
         AccessibilityNodeInfo list = child(rootNode, "androidx.recyclerview.widget.RecyclerView");
         list.setViewIdResourceName("com.example:id/list");
